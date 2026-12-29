@@ -46,7 +46,6 @@ local function CreateTableDialog(title, columns, rows)
 	local PADDING = 10
 	local ACTION_WIDTH = 65
 
-	local dialog
 	local currentPage = 1
 
 	-- Calculate column widths
@@ -67,8 +66,8 @@ local function CreateTableDialog(title, columns, rows)
 	tableWidth = tableWidth + ACTION_WIDTH * 3
 
 	local function ShowPage()
-		if dialog then
-			UI.DialogBox.Destroy(dialog)
+		if lastDialog then
+			UI.DialogBox.Hide(lastDialog)
 		end
 
 		local totalPages = math.max(1, math.ceil(#rows / ROWS_PER_PAGE))
@@ -77,14 +76,14 @@ local function CreateTableDialog(title, columns, rows)
 
 		local height = PADDING * 3 + HEADER_HEIGHT + ROWS_PER_PAGE * ROW_HEIGHT
 
-		dialog = UI.DialogBox.Create(title, tableWidth + PADDING * 2, height, "GenericTableDialog")
+		lastDialog = UI.DialogBox.Create(title, tableWidth + PADDING * 2, height, "GenericTableDialog")
 
 		local x = PADDING
 		local y = PADDING
 
 		-- Headers
 		for i, column in ipairs(columns) do
-			UI.DialogBox.AddText(dialog, column, x, y, columnWidths[i], HEADER_HEIGHT)
+			UI.DialogBox.AddText(lastDialog, column, x, y, columnWidths[i], HEADER_HEIGHT)
 
 			x = x + columnWidths[i]
 		end
@@ -102,7 +101,7 @@ local function CreateTableDialog(title, columns, rows)
 			-- Data columns
 			for columnIndex = 1, #columns do
 				UI.DialogBox.AddText(
-					dialog,
+					lastDialog,
 					tostring(row[columnIndex] or ""),
 					x,
 					y,
@@ -122,7 +121,7 @@ local function CreateTableDialog(title, columns, rows)
 				local callback = row[#columns + 1]
 
 				UI.DialogBox.AddButton(
-					dialog,
+					lastDialog,
 					({
 						[DIALOG_ACTION.SELECT] = "Select",
 						[DIALOG_ACTION.FIRST] = "First",
@@ -146,30 +145,30 @@ local function CreateTableDialog(title, columns, rows)
 		end
 
 		-- Pagination
-		UI.DialogBox.AddButton(dialog, "Previous", PADDING, height - 30, 75, 22, function()
+		UI.DialogBox.AddButton(lastDialog, "Previous", PADDING, height - 30, 75, 22, function()
 			if currentPage > 1 then
 				currentPage = currentPage - 1
 				ShowPage()
-				UI.DialogBox.Show(dialog)
+				UI.DialogBox.Show(lastDialog)
 			end
 		end)
 
-		UI.DialogBox.AddText(dialog, string.format("%d / %d", currentPage, totalPages), 95, height - 30, 70, 22)
+		UI.DialogBox.AddText(lastDialog, string.format("%d / %d", currentPage, totalPages), 95, height - 30, 70, 22)
 
-		UI.DialogBox.AddButton(dialog, "Next", 175, height - 30, 75, 22, function()
+		UI.DialogBox.AddButton(lastDialog, "Next", 175, height - 30, 75, 22, function()
 			if currentPage < totalPages then
 				currentPage = currentPage + 1
 				ShowPage()
-				UI.DialogBox.Show(dialog)
+				UI.DialogBox.Show(lastDialog)
 			end
 		end)
 
-		UI.DialogBox.Show(dialog)
+		UI.DialogBox.Show(lastDialog)
 	end
 
 	ShowPage()
 
-	return dialog
+	return lastDialog
 end
 
 -- End of Table Dialog
@@ -486,9 +485,6 @@ local function buildAircraftList()
 end
 
 local function showTableDialog()
-	if lastDialog then
-		UI.DialogBox.Hide(lastDialog)
-	end
 	buildAircraftList()
 	local scope = CONFIG.activeOnly and string.format(" (active at %s)", formatTime(Context.GetAbsoluteTime())) or ""
 	local search = CONFIG.search and string.format(" (filter: %s)", CONFIG.search) or ""
