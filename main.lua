@@ -7,8 +7,8 @@
 local Tacview = require("Tacview187")
 
 Tacview.AddOns.Current.SetTitle("Pilot Browser")
-Tacview.AddOns.Current.SetVersion("0.3.0")
-Tacview.AddOns.Current.SetAuthor("Codex & Havhingstor")
+Tacview.AddOns.Current.SetVersion("0.1.0")
+Tacview.AddOns.Current.SetAuthor("ChatGPT & Havhingstor")
 
 local Telemetry = Tacview.Telemetry
 local UI = Tacview.UI
