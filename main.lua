@@ -18,6 +18,7 @@ local Context = Tacview.Context
 local CONFIG = {
 	activeOnly = false,
 	search = nil,
+	airOnly = false,
 }
 
 local lastList = {}
@@ -231,7 +232,8 @@ end
 
 local function getObjectData(handle)
 	local pilot = getLatestTextSample(handle, pilotIndex)
-	if not isNonEmpty(pilot) then
+	local isntAir = not Telemetry.AnyGivenTagActive(Telemetry.GetCurrentTags(handle), Telemetry.Tags.Air)
+	if not isNonEmpty(pilot) or (CONFIG.airOnly and isntAir) then
 		return nil
 	end
 
@@ -486,9 +488,10 @@ end
 
 local function showTableDialog()
 	buildAircraftList()
+	local airOnly = CONFIG.airOnly and " (Air Only)" or ""
 	local scope = CONFIG.activeOnly and string.format(" (active at %s)", formatTime(Context.GetAbsoluteTime())) or ""
 	local search = CONFIG.search and string.format(" (filter: %s)", CONFIG.search) or ""
-	local title = string.format("All pilots%s%s (%d)", scope, search, lastList and #lastList or 0)
+	local title = string.format("All pilots%s%s%s (%d)", airOnly, scope, search, lastList and #lastList or 0)
 	local header = { "Pilot" }
 
 	if lastList and #lastList > 0 and #lastList[1] > 6 then
@@ -530,10 +533,13 @@ mainMenu = Menus.AddMenu(nil, "Pilot Browser")
 
 local currentMenu
 local filterMenu
+local airMenu
 
 Menus.AddCommand(mainMenu, "Reset Filters", function()
 	CONFIG.activeOnly = false
 	Menus.SetOption(currentMenu, false)
+	CONFIG.airOnly = false
+	Menus.SetOption(airMenu, false)
 	CONFIG.search = nil
 	Menus.SetOption(filterMenu, false)
 	showTableDialog()
@@ -542,6 +548,12 @@ end)
 currentMenu = Menus.AddOption(mainMenu, "Filter for currently active objects only", false, function()
 	CONFIG.activeOnly = not CONFIG.activeOnly
 	Menus.SetOption(currentMenu, CONFIG.activeOnly)
+	showTableDialog()
+end)
+
+airMenu = Menus.AddOption(mainMenu, "Filter for air objects only", false, function()
+	CONFIG.airOnly = not CONFIG.airOnly
+	Menus.SetOption(airMenu, CONFIG.airOnly)
 	showTableDialog()
 end)
 
