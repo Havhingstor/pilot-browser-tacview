@@ -532,28 +532,38 @@ end
 -- Top-level menu. No overlay or drawing callbacks are registered.
 mainMenu = Menus.AddMenu(nil, "Pilot Browser")
 
+local currentMenu
+local filterMenu
+
 Menus.AddCommand(mainMenu, "Reset Filters", function()
 	CONFIG.activeOnly = false
+	Menus.SetOption(currentMenu, false)
 	CONFIG.search = nil
+	Menus.SetOption(filterMenu, false)
 	showTableDialog()
 end)
 
-Menus.AddCommand(mainMenu, "Filter for currently active objects only", function()
-	CONFIG.activeOnly = true
+currentMenu = Menus.AddOption(mainMenu, "Filter for currently active objects only", false, function()
+	CONFIG.activeOnly = not CONFIG.activeOnly
+	Menus.SetOption(currentMenu, CONFIG.activeOnly)
 	showTableDialog()
 end)
 
-Menus.AddCommand(mainMenu, "Set text filter...", function()
+filterMenu = Menus.AddOption(mainMenu, "Set text filter...", false, function()
 	local input = UI.MessageBox.InputText(
 		"Pilot Browser",
 		"Filter by pilot, callsign, aircraft type or object ID:",
 		CONFIG.search or ""
 	)
 
-	if input ~= nil then
+	if input ~= nil and input ~= "" then
 		CONFIG.search = input
-		showTableDialog()
+		Menus.SetOption(filterMenu, true)
+	else
+		CONFIG.search = nil
+		Menus.SetOption(filterMenu, false)
 	end
+	showTableDialog()
 end)
 
 Menus.AddSeparator(mainMenu)
@@ -563,6 +573,5 @@ Menus.AddCommand(mainMenu, "Show pilots", function()
 end)
 
 Tacview.Log.Info(
-	"Pilot Browser 0.3.0 loaded. Open Add-ons > Pilot Browser and choose "
-		.. "'Build / refresh aircraft list' after loading a recording."
+	"Pilot Browser 0.1.0 loaded. Open Add-ons > Pilot Browser and choose 'Show pilots' after loading a recording."
 )
