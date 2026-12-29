@@ -556,7 +556,11 @@ filterMenu = Menus.AddOption(mainMenu, "Set text filter...", false, function()
 		CONFIG.search or ""
 	)
 
-	if input ~= nil and input ~= "" then
+	if not input then
+		return
+	end
+
+	if input ~= "" then
 		CONFIG.search = input
 		Menus.SetOption(filterMenu, true)
 	else
