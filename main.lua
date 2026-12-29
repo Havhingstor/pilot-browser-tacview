@@ -20,7 +20,8 @@ local CONFIG = {
 	search = nil,
 }
 
-local lastSearch
+local lastList = {}
+local lastDialog
 
 -- Table Dialog Function
 
@@ -171,43 +172,10 @@ local function CreateTableDialog(title, columns, rows)
 	return dialog
 end
 
-local function showTableDialog()
-	CreateTableDialog(
-		"Pilot Overview",
-		{
-			"Pilot",
-			"Callsign",
-			"Aircraft",
-			"ID",
-			"First",
-			"Last",
-		},
-		lastSearch
-		-- {
-		-- 	"Pilot 1",
-		-- 	"VIPER11",
-		-- 	"F-16C",
-		-- 	"1234",
-		-- 	"12:00",
-		-- 	"12:30",
-		--
-		-- 	function(action)
-		-- 		if action == DIALOG_ACTION.SELECT then
-		-- 			-- Select aircraft
-		-- 		elseif action == DIALOG_ACTION.FIRST then
-		-- 			-- Select aircraft and jump to first timestamp
-		-- 		elseif action == DIALOG_ACTION.LAST then
-		-- 			-- Select aircraft and jump to last timestamp
-		-- 		end
-		-- 	end,
-		-- },
-	)
-end
-
 -- End of Table Dialog
 
 local pilotIndex = Telemetry.GetObjectsTextPropertyIndex("Pilot", false)
-local callsignIndex = Telemetry.GetObjectsTextPropertyIndex("Callsign", false)
+local callsignIndex = Telemetry.GetObjectsTextPropertyIndex("CallSign", false)
 
 local mainMenu
 local objects = {}
@@ -269,7 +237,7 @@ local function getObjectData(handle)
 	end
 
 	local callsign = getLatestTextSample(handle, callsignIndex)
-	local firstSeen, lastSeen = Telemetry.GetTransformTimeRange(handle)
+	local firstSeen, lastSeen = Telemetry.GetLifeTime(handle)
 
 	return {
 		handle = handle,
@@ -346,6 +314,12 @@ local function formatTime(value)
 		return "-"
 	end
 
+	if value == Telemetry.BeginningOfTime then
+		value, _ = Telemetry.GetDataTimeRange()
+	elseif value == Telemetry.EndOfTime then
+		_, value = Telemetry.GetDataTimeRange()
+	end
+
 	local formatted = UI.Format.AbsoluteTimeToISOText(value)
 	return formatted and tostring(formatted):sub(12, 19) or "-"
 end
@@ -395,11 +369,6 @@ local function buildColumns(list)
 	columns[#columns + 1] = { key = "firstSeenText", title = "FIRST SEEN" }
 	columns[#columns + 1] = { key = "lastSeenText", title = "LAST SEEN" }
 
-	local widths = {}
-	for columnIndex, column in ipairs(columns) do
-		widths[columnIndex] = textLength(column.title)
-	end
-
 	for _, object in ipairs(list) do
 		object.firstSeenText = formatTime(object.firstSeen)
 		object.lastSeenText = formatTime(object.lastSeen)
@@ -415,11 +384,10 @@ local function buildColumns(list)
 			end
 
 			object[column.key .. "Display"] = value
-			widths[columnIndex] = math.max(widths[columnIndex], textLength(value))
 		end
 	end
 
-	return columns, widths
+	return columns
 end
 
 local function makeRowLabel(values, widths)
@@ -473,38 +441,24 @@ local function addObjectSubmenu(parentMenu, object, rowLabel)
 	end)
 end
 
-local function buildAircraftList(force)
+local function buildAircraftList()
 	local list = collectObjects()
 	local signature = makeSignature(list)
 
-	if not force and signature == lastBuiltSignature then
+	if signature == lastBuiltSignature then
 		Tacview.Log.Info("Pilot Browser: aircraft list is already up to date (", #list, " objects).")
 		return
 	end
+
+	lastList = {}
+	lastBuiltSignature = nil
 
 	if #list == 0 then
 		Tacview.Log.Warning("Pilot Browser: no objects with a non-empty Pilot property found.")
 		return
 	end
 
-	local columns, widths = buildColumns(list)
-
-	local headerValues = {}
-	for _, column in ipairs(columns) do
-		headerValues[#headerValues + 1] = column.title
-	end
-
-	local headerLabel = makeRowLabel(headerValues, widths)
-
-	listNumber = listNumber + 1
-	local scope = CONFIG.activeOnly and "Currently active" or "All"
-	local search = CONFIG.search and string.format(" (filter: %s)", CONFIG.search) or ""
-	local listMenu =
-		Menus.AddMenu(mainMenu, string.format("%s pilots%s (%d) — list %d", scope, search, #list, listNumber))
-
-	-- Menu API has no documented disabled/header item, so this is a harmless
-	-- no-op command used as a visual column heading.
-	Menus.AddCommand(listMenu, headerLabel, function() end)
+	local columns = buildColumns(list)
 
 	for _, object in ipairs(list) do
 		local values = {}
@@ -513,13 +467,66 @@ local function buildAircraftList(force)
 			values[#values + 1] = object[column.key .. "Display"]
 		end
 
-		local rowLabel = makeRowLabel(values, widths)
-		addObjectSubmenu(listMenu, object, rowLabel)
+		values[#values + 1] = function(action)
+			if action == DIALOG_ACTION.FIRST then
+				selectAndJump(object, object.firstSeen)
+			elseif action == DIALOG_ACTION.LAST then
+				selectAndJump(object, object.lastSeen)
+			else
+				selectObject(object)
+			end
+		end
+
+		lastList[#lastList + 1] = values
 	end
 
 	lastBuiltSignature = signature
 
-	Tacview.Log.Info("Pilot Browser: generated menu for ", #list, " pilot-bearing object(s).")
+	Tacview.Log.Info("Pilot Browser: generated list for ", #list, " pilot-bearing object(s).")
+end
+
+local function showTableDialog()
+	if lastDialog then
+		UI.DialogBox.Hide(lastDialog)
+	end
+	buildAircraftList()
+	local scope = CONFIG.activeOnly and string.format(" (active at %s)", formatTime(Context.GetAbsoluteTime())) or ""
+	local search = CONFIG.search and string.format(" (filter: %s)", CONFIG.search) or ""
+	local title = string.format("All pilots%s%s (%d)", scope, search, lastList and #lastList or 0)
+	local header = { "Pilot" }
+
+	if lastList and #lastList > 0 and #lastList[1] > 6 then
+		header[#header + 1] = "Callsign"
+	end
+
+	header[#header + 1] = "Aircraft"
+	header[#header + 1] = "ID"
+	header[#header + 1] = "First"
+	header[#header + 1] = "Last"
+
+	lastDialog = CreateTableDialog(
+		title,
+		header,
+		lastList or {}
+		-- {
+		-- 	"Pilot 1",
+		-- 	"VIPER11",
+		-- 	"F-16C",
+		-- 	"1234",
+		-- 	"12:00",
+		-- 	"12:30",
+		--
+		-- 	function(action)
+		-- 		if action == DIALOG_ACTION.SELECT then
+		-- 			-- Select aircraft
+		-- 		elseif action == DIALOG_ACTION.FIRST then
+		-- 			-- Select aircraft and jump to first timestamp
+		-- 		elseif action == DIALOG_ACTION.LAST then
+		-- 			-- Select aircraft and jump to last timestamp
+		-- 		end
+		-- 	end,
+		-- },
+	)
 end
 
 -- Top-level menu. No overlay or drawing callbacks are registered.
@@ -528,13 +535,11 @@ mainMenu = Menus.AddMenu(nil, "Pilot Browser")
 Menus.AddCommand(mainMenu, "Reset Filters", function()
 	CONFIG.activeOnly = false
 	CONFIG.search = nil
-	buildAircraftList()
 	showTableDialog()
 end)
 
 Menus.AddCommand(mainMenu, "Filter for currently active objects only", function()
 	CONFIG.activeOnly = true
-	buildAircraftList()
 	showTableDialog()
 end)
 
@@ -547,7 +552,6 @@ Menus.AddCommand(mainMenu, "Set text filter...", function()
 
 	if input ~= nil then
 		CONFIG.search = input
-		buildAircraftList()
 		showTableDialog()
 	end
 end)
@@ -557,8 +561,6 @@ Menus.AddSeparator(mainMenu)
 Menus.AddCommand(mainMenu, "Show pilots", function()
 	showTableDialog()
 end)
-
-buildAircraftList(true)
 
 Tacview.Log.Info(
 	"Pilot Browser 0.3.0 loaded. Open Add-ons > Pilot Browser and choose "
