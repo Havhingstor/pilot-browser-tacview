@@ -53,7 +53,7 @@ local function CreateTableDialog(title, columns, rows)
 	local columnWidths = {}
 	local tableWidth = 0
 
-	for i, column in ipairs(columns) do
+	for i, _ in ipairs(columns) do
 		local width = 100
 
 		for _, row in ipairs(rows) do
@@ -180,7 +180,6 @@ local callsignIndex = Telemetry.GetObjectsTextPropertyIndex("CallSign", false)
 local mainMenu
 local objects = {}
 local lastBuiltSignature
-local listNumber = 0
 
 local function isNonEmpty(value)
 	return type(value) == "string" and value:match("%S") ~= nil
@@ -325,28 +324,6 @@ local function formatTime(value)
 	return formatted and tostring(formatted):sub(12, 19) or "-"
 end
 
--- Lua 5.3's utf8 library is available in Tacview. Counting code points rather
--- than bytes keeps columns aligned when a pilot name contains UTF-8 characters.
-local function textLength(value)
-	value = tostring(value or "")
-	if utf8 and utf8.len then
-		local length = utf8.len(value)
-		if length then
-			return length
-		end
-	end
-	return #value
-end
-
-local function padRight(value, width)
-	value = tostring(value or "")
-	local padding = width - textLength(value)
-	if padding > 0 then
-		return value .. string.rep(" ", padding)
-	end
-	return value
-end
-
 local function buildColumns(list)
 	local hasCallsign = false
 
@@ -374,7 +351,7 @@ local function buildColumns(list)
 		object.firstSeenText = formatTime(object.firstSeen)
 		object.lastSeenText = formatTime(object.lastSeen)
 
-		for columnIndex, column in ipairs(columns) do
+		for _, column in ipairs(columns) do
 			local value = object[column.key]
 			if column.key == "id" then
 				value = tostring(value or "-")
@@ -389,16 +366,6 @@ local function buildColumns(list)
 	end
 
 	return columns
-end
-
-local function makeRowLabel(values, widths)
-	local padded = {}
-
-	for index, value in ipairs(values) do
-		padded[index] = padRight(value, widths[index])
-	end
-
-	return table.concat(padded, " | ")
 end
 
 local function makeSignature(list)
@@ -421,25 +388,6 @@ end
 local function selectObject(object)
 	-- The API documents objectIndex 0 as the primary selected object.
 	Context.SetSelectedObject(0, object.handle)
-end
-
-local function addObjectSubmenu(parentMenu, object, rowLabel)
-	local objectMenu = Menus.AddMenu(parentMenu, rowLabel)
-
-	Menus.AddCommand(objectMenu, "Select aircraft", function()
-		selectObject(object)
-	end)
-
-	local firstSeenText = formatTime(object.firstSeen)
-	local lastSeenText = formatTime(object.lastSeen)
-
-	Menus.AddCommand(objectMenu, "Select aircraft — first seen: " .. firstSeenText, function()
-		selectAndJump(object, object.firstSeen)
-	end)
-
-	Menus.AddCommand(objectMenu, "Select aircraft — last seen: " .. lastSeenText, function()
-		selectAndJump(object, object.lastSeen)
-	end)
 end
 
 local function buildAircraftList()
