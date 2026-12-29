@@ -453,7 +453,7 @@ local function buildAircraftList()
 	lastBuiltSignature = nil
 
 	if #list == 0 then
-		Tacview.Log.Warning("Pilot Browser: no objects with a non-empty Pilot property found.")
+		Tacview.Log.Info("Pilot Browser: no objects with a non-empty Pilot property found (with the current filters).")
 		return
 	end
 
