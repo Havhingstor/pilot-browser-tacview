@@ -1,10 +1,9 @@
 -- Pilot Browser for Tacview
--- Menu-only implementation. No drawing over the 3D view.
 --
 -- Uses only documented Tacview Lua APIs.
--- Tested for Lua syntax here, but not executed inside Tacview.
 
 local Tacview = require("Tacview187")
+require("LuaStrict")
 
 Tacview.AddOns.Current.SetTitle("Pilot Browser")
 Tacview.AddOns.Current.SetVersion("0.1.0")
@@ -596,7 +595,3 @@ end
 Menus.AddCommand(nil, "Pilot Browser", function()
 	showTableDialog()
 end)
-
-Tacview.Log.Info(
-	"Pilot Browser 0.1.0 loaded. Open Add-ons > Pilot Browser and choose 'Show pilots' after loading a recording."
-)
