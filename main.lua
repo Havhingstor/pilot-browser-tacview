@@ -69,7 +69,7 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 	end
 
 	tableWidth = tableWidth + ACTION_WIDTH * 3
-	tableWidth = math.max(tableWidth, ACTION_WIDTH * 4 + ACTION_WIDTH_LONG * 4 + PADDING)
+	tableWidth = math.max(tableWidth, ACTION_WIDTH + ACTION_WIDTH_LONG * 4)
 
 	local function ShowPage()
 		if lastDialog then
@@ -80,12 +80,71 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 
 		currentPage = math.min(currentPage, totalPages)
 
-		local height = PADDING * 3 + HEADER_HEIGHT + (ROWS_PER_PAGE + 1) * ROW_HEIGHT
+		local height = PADDING * 4 + HEADER_HEIGHT + (ROWS_PER_PAGE + 2) * ROW_HEIGHT
 
 		lastDialog = UI.DialogBox.Create(title, tableWidth + PADDING * 2, height, "GenericTableDialog")
 
 		local x = PADDING
 		local y = PADDING
+
+		local refreshFunction = mainButtonCallbacks[1]
+		local resetFilter = mainButtonCallbacks[2]
+		local currentFilter = mainButtonCallbacks[3]
+		local airFilter = mainButtonCallbacks[4]
+		local textFilter = mainButtonCallbacks[5]
+
+		local refreshTitle = mainButtonTitles[1]
+		local resetTitle = mainButtonTitles[2]
+		local currentTitle = mainButtonTitles[3]
+		local airTitle = mainButtonTitles[4]
+		local textTitle = mainButtonTitles[5]
+
+		if refreshFunction and refreshTitle then
+			UI.DialogBox.AddButton(lastDialog, refreshTitle, x, y, ACTION_WIDTH, ROW_HEIGHT, function()
+				refreshFunction()
+			end)
+
+			x = x + ACTION_WIDTH
+		end
+
+		if refreshFunction and resetFilter and resetTitle then
+			UI.DialogBox.AddButton(lastDialog, resetTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
+				resetFilter()
+				refreshFunction()
+			end)
+
+			x = x + ACTION_WIDTH_LONG
+		end
+
+		if refreshFunction and currentFilter and currentTitle then
+			UI.DialogBox.AddButton(lastDialog, currentTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
+				currentFilter()
+				refreshFunction()
+			end)
+
+			x = x + ACTION_WIDTH_LONG
+		end
+
+		if refreshFunction and airFilter and airTitle then
+			UI.DialogBox.AddButton(lastDialog, airTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
+				airFilter()
+				refreshFunction()
+			end)
+
+			x = x + ACTION_WIDTH_LONG
+		end
+
+		if refreshFunction and textFilter and textTitle then
+			UI.DialogBox.AddButton(lastDialog, textTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
+				textFilter()
+				refreshFunction()
+			end)
+
+			x = x + ACTION_WIDTH_LONG
+		end
+
+		y = y + ROW_HEIGHT + PADDING
+		x = PADDING
 
 		-- Headers
 		for i, column in ipairs(columns) do
@@ -193,64 +252,6 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 				UI.DialogBox.Show(lastDialog)
 			end
 		end)
-
-		x = x + ACTION_WIDTH + PADDING
-
-		local refreshFunction = mainButtonCallbacks[1]
-		local resetFilter = mainButtonCallbacks[2]
-		local currentFilter = mainButtonCallbacks[3]
-		local airFilter = mainButtonCallbacks[4]
-		local textFilter = mainButtonCallbacks[5]
-
-		local refreshTitle = mainButtonTitles[1]
-		local resetTitle = mainButtonTitles[2]
-		local currentTitle = mainButtonTitles[3]
-		local airTitle = mainButtonTitles[4]
-		local textTitle = mainButtonTitles[5]
-
-		if refreshFunction and refreshTitle then
-			UI.DialogBox.AddButton(lastDialog, refreshTitle, x, y, ACTION_WIDTH, ROW_HEIGHT, function()
-				refreshFunction()
-			end)
-
-			x = x + ACTION_WIDTH
-		end
-
-		if refreshFunction and resetFilter and resetTitle then
-			UI.DialogBox.AddButton(lastDialog, resetTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
-				resetFilter()
-				refreshFunction()
-			end)
-
-			x = x + ACTION_WIDTH_LONG
-		end
-
-		if refreshFunction and currentFilter and currentTitle then
-			UI.DialogBox.AddButton(lastDialog, currentTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
-				currentFilter()
-				refreshFunction()
-			end)
-
-			x = x + ACTION_WIDTH_LONG
-		end
-
-		if refreshFunction and airFilter and airTitle then
-			UI.DialogBox.AddButton(lastDialog, airTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
-				airFilter()
-				refreshFunction()
-			end)
-
-			x = x + ACTION_WIDTH_LONG
-		end
-
-		if refreshFunction and textFilter and textTitle then
-			UI.DialogBox.AddButton(lastDialog, textTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
-				textFilter()
-				refreshFunction()
-			end)
-
-			x = x + ACTION_WIDTH_LONG
-		end
 
 		UI.DialogBox.Show(lastDialog)
 	end
