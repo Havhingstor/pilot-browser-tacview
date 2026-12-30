@@ -41,11 +41,14 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 	--     },
 	-- }
 
-	local ROW_HEIGHT = 24
-	local HEADER_HEIGHT = 24
+	local ROW_HEIGHT = 15
+	local VERTICAL_TEXT_OFFSET = 3
+	local HEADER_HEIGHT = 15
 	local ROWS_PER_PAGE = 15
 	local PADDING = 10
-	local ACTION_WIDTH = 65
+	local ACTION_WIDTH = 35
+	local ACTION_WIDTH_LONG = 70
+	local CHAR_WIDTH = 4
 
 	local currentPage = 1
 
@@ -53,18 +56,20 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 	local columnWidths = {}
 	local tableWidth = 0
 
-	for i, _ in ipairs(columns) do
-		local width = 100
+	for i, name in ipairs(columns) do
+		local charNum = #name
 
 		for _, row in ipairs(rows) do
-			width = math.max(width, #tostring(row[i] or "") * 7 + 16)
+			charNum = math.max(charNum, #tostring(row[i] or ""))
 		end
 
+		local width = charNum * CHAR_WIDTH + PADDING
 		columnWidths[i] = width
 		tableWidth = tableWidth + width
 	end
 
 	tableWidth = tableWidth + ACTION_WIDTH * 3
+	tableWidth = math.max(tableWidth, ACTION_WIDTH * 4 + ACTION_WIDTH_LONG * 4 + PADDING)
 
 	local function ShowPage()
 		if lastDialog then
@@ -75,7 +80,7 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 
 		currentPage = math.min(currentPage, totalPages)
 
-		local height = PADDING * 3 + HEADER_HEIGHT + ROWS_PER_PAGE * ROW_HEIGHT
+		local height = PADDING * 3 + HEADER_HEIGHT + (ROWS_PER_PAGE + 1) * ROW_HEIGHT
 
 		lastDialog = UI.DialogBox.Create(title, tableWidth + PADDING * 2, height, "GenericTableDialog")
 
@@ -84,7 +89,14 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 
 		-- Headers
 		for i, column in ipairs(columns) do
-			UI.DialogBox.AddText(lastDialog, column, x, y, columnWidths[i], HEADER_HEIGHT)
+			UI.DialogBox.AddText(
+				lastDialog,
+				column,
+				x,
+				y + VERTICAL_TEXT_OFFSET,
+				columnWidths[i],
+				HEADER_HEIGHT - VERTICAL_TEXT_OFFSET
+			)
 
 			x = x + columnWidths[i]
 		end
@@ -105,9 +117,9 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 					lastDialog,
 					tostring(row[columnIndex] or ""),
 					x,
-					y,
+					y + VERTICAL_TEXT_OFFSET,
 					columnWidths[columnIndex],
-					ROW_HEIGHT
+					ROW_HEIGHT - VERTICAL_TEXT_OFFSET
 				)
 
 				x = x + columnWidths[columnIndex]
@@ -145,8 +157,11 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 			y = y + ROW_HEIGHT
 		end
 
+		x = PADDING
+		y = height - ROW_HEIGHT - PADDING
+
 		-- Pagination
-		UI.DialogBox.AddButton(lastDialog, "Previous", PADDING, height - 30, 75, 22, function()
+		UI.DialogBox.AddButton(lastDialog, "Previous", x, y, ACTION_WIDTH, ROW_HEIGHT, function()
 			if currentPage > 1 then
 				currentPage = currentPage - 1
 				ShowPage()
@@ -154,9 +169,24 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 			end
 		end)
 
-		UI.DialogBox.AddText(lastDialog, string.format("%d / %d", currentPage, totalPages), 95, height - 30, 70, 22)
+		x = x + ACTION_WIDTH
 
-		UI.DialogBox.AddButton(lastDialog, "Next", 175, height - 30, 75, 22, function()
+		local pageText = string.format("%d / %d", currentPage, totalPages)
+		local actualWidth = #pageText * CHAR_WIDTH
+		local widthOffset = math.ceil((ACTION_WIDTH - actualWidth) / 2)
+
+		UI.DialogBox.AddText(
+			lastDialog,
+			pageText,
+			x + widthOffset,
+			y + VERTICAL_TEXT_OFFSET,
+			ACTION_WIDTH - widthOffset,
+			ROW_HEIGHT - VERTICAL_TEXT_OFFSET
+		)
+
+		x = x + ACTION_WIDTH
+
+		UI.DialogBox.AddButton(lastDialog, "Next", x, y, ACTION_WIDTH, ROW_HEIGHT, function()
 			if currentPage < totalPages then
 				currentPage = currentPage + 1
 				ShowPage()
@@ -164,7 +194,7 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 			end
 		end)
 
-		local currentLeft = 175
+		x = x + ACTION_WIDTH + PADDING
 
 		local refreshFunction = mainButtonCallbacks[1]
 		local resetFilter = mainButtonCallbacks[2]
@@ -179,42 +209,47 @@ local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, main
 		local textTitle = mainButtonTitles[5]
 
 		if refreshFunction and refreshTitle then
-			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
-			UI.DialogBox.AddButton(lastDialog, refreshTitle, currentLeft, height - 30, 75, 22, function()
+			UI.DialogBox.AddButton(lastDialog, refreshTitle, x, y, ACTION_WIDTH, ROW_HEIGHT, function()
 				refreshFunction()
 			end)
+
+			x = x + ACTION_WIDTH
 		end
 
 		if refreshFunction and resetFilter and resetTitle then
-			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
-			UI.DialogBox.AddButton(lastDialog, resetTitle, currentLeft, height - 30, 75, 22, function()
+			UI.DialogBox.AddButton(lastDialog, resetTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
 				resetFilter()
 				refreshFunction()
 			end)
+
+			x = x + ACTION_WIDTH_LONG
 		end
 
 		if refreshFunction and currentFilter and currentTitle then
-			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
-			UI.DialogBox.AddButton(lastDialog, currentTitle, currentLeft, height - 30, 75, 22, function()
+			UI.DialogBox.AddButton(lastDialog, currentTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
 				currentFilter()
 				refreshFunction()
 			end)
+
+			x = x + ACTION_WIDTH_LONG
 		end
 
 		if refreshFunction and airFilter and airTitle then
-			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
-			UI.DialogBox.AddButton(lastDialog, airTitle, currentLeft, height - 30, 75, 22, function()
+			UI.DialogBox.AddButton(lastDialog, airTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
 				airFilter()
 				refreshFunction()
 			end)
+
+			x = x + ACTION_WIDTH_LONG
 		end
 
 		if refreshFunction and textFilter and textTitle then
-			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
-			UI.DialogBox.AddButton(lastDialog, textTitle, currentLeft, height - 30, 75, 22, function()
+			UI.DialogBox.AddButton(lastDialog, textTitle, x, y, ACTION_WIDTH_LONG, ROW_HEIGHT, function()
 				textFilter()
 				refreshFunction()
 			end)
+
+			x = x + ACTION_WIDTH_LONG
 		end
 
 		UI.DialogBox.Show(lastDialog)
