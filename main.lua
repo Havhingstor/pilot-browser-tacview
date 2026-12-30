@@ -32,7 +32,7 @@ local DIALOG_ACTION = {
 	LAST = 3,
 }
 
-local function CreateTableDialog(title, columns, rows)
+local function CreateTableDialog(title, columns, rows, mainButtonCallbacks, mainButtonTitles)
 	-- columns: { "Pilot", "Callsign", "Aircraft", "ID", "First", "Last" }
 	--
 	-- rows: {
@@ -164,6 +164,59 @@ local function CreateTableDialog(title, columns, rows)
 			end
 		end)
 
+		local currentLeft = 175
+
+		local refreshFunction = mainButtonCallbacks[1]
+		local resetFilter = mainButtonCallbacks[2]
+		local currentFilter = mainButtonCallbacks[3]
+		local airFilter = mainButtonCallbacks[4]
+		local textFilter = mainButtonCallbacks[5]
+
+		local refreshTitle = mainButtonTitles[1]
+		local resetTitle = mainButtonTitles[2]
+		local currentTitle = mainButtonTitles[3]
+		local airTitle = mainButtonTitles[4]
+		local textTitle = mainButtonTitles[5]
+
+		if refreshFunction and refreshTitle then
+			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
+			UI.DialogBox.AddButton(lastDialog, refreshTitle, currentLeft, height - 30, 75, 22, function()
+				refreshFunction()
+			end)
+		end
+
+		if refreshFunction and resetFilter and resetTitle then
+			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
+			UI.DialogBox.AddButton(lastDialog, resetTitle, currentLeft, height - 30, 75, 22, function()
+				resetFilter()
+				refreshFunction()
+			end)
+		end
+
+		if refreshFunction and currentFilter and currentTitle then
+			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
+			UI.DialogBox.AddButton(lastDialog, currentTitle, currentLeft, height - 30, 75, 22, function()
+				currentFilter()
+				refreshFunction()
+			end)
+		end
+
+		if refreshFunction and airFilter and airTitle then
+			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
+			UI.DialogBox.AddButton(lastDialog, airTitle, currentLeft, height - 30, 75, 22, function()
+				airFilter()
+				refreshFunction()
+			end)
+		end
+
+		if refreshFunction and textFilter and textTitle then
+			currentLeft = currentLeft + 2 * PADDING + ACTION_WIDTH
+			UI.DialogBox.AddButton(lastDialog, textTitle, currentLeft, height - 30, 75, 22, function()
+				textFilter()
+				refreshFunction()
+			end)
+		end
+
 		UI.DialogBox.Show(lastDialog)
 	end
 
@@ -177,7 +230,6 @@ end
 local pilotIndex = Telemetry.GetObjectsTextPropertyIndex("Pilot", false)
 local callsignIndex = Telemetry.GetObjectsTextPropertyIndex("CallSign", false)
 
-local mainMenu
 local objects = {}
 local lastBuiltSignature
 
@@ -439,7 +491,7 @@ local function showTableDialog()
 	local airOnly = CONFIG.airOnly and " (Air Only)" or ""
 	local scope = CONFIG.activeOnly and string.format(" (active at %s)", formatTime(Context.GetAbsoluteTime())) or ""
 	local search = CONFIG.search and string.format(" (filter: %s)", CONFIG.search) or ""
-	local title = string.format("All pilots%s%s%s (%d)", airOnly, scope, search, lastList and #lastList or 0)
+	local title = string.format("Pilots%s%s%s (%d)", airOnly, scope, search, lastList and #lastList or 0)
 	local header = { "Pilot" }
 
 	if lastList and #lastList > 0 and #lastList[1] > 6 then
@@ -451,84 +503,61 @@ local function showTableDialog()
 	header[#header + 1] = "First"
 	header[#header + 1] = "Last"
 
-	lastDialog = CreateTableDialog(
-		title,
-		header,
-		lastList or {}
-		-- {
-		-- 	"Pilot 1",
-		-- 	"VIPER11",
-		-- 	"F-16C",
-		-- 	"1234",
-		-- 	"12:00",
-		-- 	"12:30",
-		--
-		-- 	function(action)
-		-- 		if action == DIALOG_ACTION.SELECT then
-		-- 			-- Select aircraft
-		-- 		elseif action == DIALOG_ACTION.FIRST then
-		-- 			-- Select aircraft and jump to first timestamp
-		-- 		elseif action == DIALOG_ACTION.LAST then
-		-- 			-- Select aircraft and jump to last timestamp
-		-- 		end
-		-- 	end,
-		-- },
-	)
+	local mainButtonCallbacks = {
+		showTableDialog,
+		function()
+			CONFIG.activeOnly = false
+			CONFIG.airOnly = false
+			CONFIG.search = nil
+		end,
+		function()
+			CONFIG.activeOnly = not CONFIG.activeOnly
+		end,
+		function()
+			CONFIG.airOnly = not CONFIG.airOnly
+		end,
+		function()
+			local input = UI.MessageBox.InputText(
+				"Pilot Browser",
+				"Filter by pilot, callsign, aircraft type or object ID:",
+				CONFIG.search or ""
+			)
+
+			if not input then
+				return
+			end
+
+			if input ~= "" then
+				CONFIG.search = input
+			else
+				CONFIG.search = nil
+			end
+		end,
+	}
+
+	local mainButtonTitles = {
+		"Refresh",
+		"Reset Filters",
+	}
+
+	if CONFIG.activeOnly then
+		mainButtonTitles[#mainButtonTitles + 1] = "Turn Active Filter Off"
+	else
+		mainButtonTitles[#mainButtonTitles + 1] = "Turn Active Filter On"
+	end
+
+	if CONFIG.airOnly then
+		mainButtonTitles[#mainButtonTitles + 1] = "Turn Air Filter Off"
+	else
+		mainButtonTitles[#mainButtonTitles + 1] = "Turn Air Filter On"
+	end
+
+	mainButtonTitles[#mainButtonTitles + 1] = "Set text filter..."
+
+	lastDialog = CreateTableDialog(title, header, lastList or {}, mainButtonCallbacks, mainButtonTitles)
 end
 
--- Top-level menu. No overlay or drawing callbacks are registered.
-mainMenu = Menus.AddMenu(nil, "Pilot Browser")
-
-local currentMenu
-local filterMenu
-local airMenu
-
-Menus.AddCommand(mainMenu, "Reset Filters", function()
-	CONFIG.activeOnly = false
-	Menus.SetOption(currentMenu, false)
-	CONFIG.airOnly = false
-	Menus.SetOption(airMenu, false)
-	CONFIG.search = nil
-	Menus.SetOption(filterMenu, false)
-	showTableDialog()
-end)
-
-currentMenu = Menus.AddOption(mainMenu, "Filter for currently active objects only", false, function()
-	CONFIG.activeOnly = not CONFIG.activeOnly
-	Menus.SetOption(currentMenu, CONFIG.activeOnly)
-	showTableDialog()
-end)
-
-airMenu = Menus.AddOption(mainMenu, "Filter for air objects only", false, function()
-	CONFIG.airOnly = not CONFIG.airOnly
-	Menus.SetOption(airMenu, CONFIG.airOnly)
-	showTableDialog()
-end)
-
-filterMenu = Menus.AddOption(mainMenu, "Set text filter...", false, function()
-	local input = UI.MessageBox.InputText(
-		"Pilot Browser",
-		"Filter by pilot, callsign, aircraft type or object ID:",
-		CONFIG.search or ""
-	)
-
-	if not input then
-		return
-	end
-
-	if input ~= "" then
-		CONFIG.search = input
-		Menus.SetOption(filterMenu, true)
-	else
-		CONFIG.search = nil
-		Menus.SetOption(filterMenu, false)
-	end
-	showTableDialog()
-end)
-
-Menus.AddSeparator(mainMenu)
-
-Menus.AddCommand(mainMenu, "Show pilots", function()
+Menus.AddCommand(nil, "Pilot Browser", function()
 	showTableDialog()
 end)
 
